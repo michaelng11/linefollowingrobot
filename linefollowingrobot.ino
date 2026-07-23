@@ -1,7 +1,7 @@
 #include <ECE3.h>
 
 // #define DEBUG
-#define D_SAMPLE_SIZE 5
+#define D_SAMPLE_SIZE 10
 
 /* Sensor Values */
 uint16_t sensorValues[8]; // right -> left, 0 -> 7
@@ -12,7 +12,7 @@ const uint16_t maximums[8] = {1933,	1694,	1857,	1486,	1043,	1300,	1857,	1864};
 const int8_t weights[8] = {-8,-4,-2,-1,1,2,4,8};
 
 /* PD Constants */
-float kP = 12.0f;
+float kP = 10.0f;
 float kD = 30.0f;
 
 /* Left Motor Pins */
@@ -78,9 +78,30 @@ void loop() {
   ECE3_read_IR(sensorValues);
   output = sensorFusion(sensorValues);
 
-  float errorDerivative = output - outputHistory[historyIndex];
-  correction = (int16_t)((kP * output) + (kD * errorDerivative));
+  const int16_t MAX_SPEED = 110;
+  const int16_t MIN_SPEED = 30;
+  const float QUADRATIC_DROP_FACTOR = 1.3f;
 
+  // Calculate smooth, continuous dynamic speed
+  int16_t dynamicSpeed = (int16_t)(MAX_SPEED - (output * output * QUADRATIC_DROP_FACTOR));
+  baseSpd = (uint8_t)constrain(dynamicSpeed, MIN_SPEED, MAX_SPEED);
+
+  float errorDerivative = output - outputHistory[historyIndex];
+  float pTerm = kP * output;
+  float dTerm = kD * errorDerivative;
+  correction = (int16_t)(pTerm + dTerm);
+
+/*
+  // ANTI-WHIPLASH CLAMP:
+  // If the line is on the right (pTerm < 0), correction must NEVER become positive!
+  if (pTerm < 0 && correction > 0) {
+    correction = (int16_t)(pTerm * 0.5f); // Step down to a gentle return
+  }
+  // If the line is on the left (pTerm > 0), correction must NEVER become negative!
+  if (pTerm > 0 && correction < 0) {
+    correction = (int16_t)(pTerm * 0.5f);
+  }
+*/
   outputHistory[historyIndex] = output;
   historyIndex = (historyIndex + 1) % D_SAMPLE_SIZE; // loop index from 0 -> D_SAMPLE_SIZE - 1
   
@@ -88,11 +109,25 @@ void loop() {
   leftSpd = baseSpd - correction;
   rightSpd = baseSpd + correction;
 
-  leftSpd = constrain(leftSpd, 0, 255);
-  rightSpd = constrain(rightSpd, 0, 255);
+  leftSpd = constrain(leftSpd, -60, 255);
+  rightSpd = constrain(rightSpd, -60, 255);
 
-  analogWrite(left_pwm_pin, leftSpd);
-  analogWrite(right_pwm_pin, rightSpd);
+  if (leftSpd < 0) {
+    digitalWrite(left_dir_pin, HIGH); // Reverse direction
+    analogWrite(left_pwm_pin, abs(leftSpd));
+  } else {
+    digitalWrite(left_dir_pin, LOW);  // Forward direction
+    analogWrite(left_pwm_pin, leftSpd);
+  }
+
+// Right Motor Direction & Drive
+  if (rightSpd < 0) {
+    digitalWrite(right_dir_pin, HIGH); // Reverse direction
+    analogWrite(right_pwm_pin, abs(rightSpd));
+  } else {
+    digitalWrite(right_dir_pin, LOW);  // Forward direction
+    analogWrite(right_pwm_pin, rightSpd);
+  } 
   
   #ifdef DEBUG
   Serial.print("Sensor Fusion Output: ");
@@ -104,20 +139,6 @@ void loop() {
   Serial.print("\tLeftSpd: ");
   Serial.println(leftSpd);
   #endif
-
-
-  
-  if (abs(output) < 1.5f) {
-    baseSpd = 70;         // Fast straightaway speed
-    kP = 15.0f;
-    kD = 35.0f;
-  } 
-  else {
-    baseSpd = 40;         // Slower, safer speed for sharp curves
-    kP = 12.0f;
-    kD = 30.0f;
-  }
-  
   
   
     
@@ -144,6 +165,10 @@ float sensorFusion(uint16_t sensorValues[]) {
       sensorValues[i] = 1000;
     }
     
+    if (sensorValues[i] < 250) {
+      sensorValues[i] = 0;
+    }
+
     sum += sensorValues[i];
     output += (float)sensorValues[i] * weights[i];
 
@@ -158,7 +183,7 @@ float sensorFusion(uint16_t sensorValues[]) {
     }
   }
   /*
-  if (sum > 7000) { 
+  if (sum > 7900) { 
     analogWrite(left_pwm_pin, 0);
     analogWrite(right_pwm_pin, 0);
     digitalWrite(left_nslp_pin, LOW); 
