@@ -1,7 +1,7 @@
 #include <ECE3.h>
 
 // #define DEBUG
-#define D_SAMPLE_SIZE 10
+#define D_SAMPLE_SIZE 3
 #define BLIND_DELAY 250 // ms to drive forward blindly to escape blackbar
 
 /* Sensor Values */
@@ -11,11 +11,11 @@ uint16_t sum; // sum of normalized to 1000 sensor readings
 /* Sensor Fusion Data */
 const uint16_t minimums[8] = {567,	476,	453,	476,	453,	453,	499,	636};
 const uint16_t maximums[8] = {1933,	1694,	1857,	1486,	1043,	1300,	1857,	1864};
-const int8_t weights[8] = {-8,-4,-2,-1,1,2,4,8};
+const int8_t weights[8] = {-8,-6,-4,-2,2,4,6,8};
 
 /* PD Constants */
-float kP = 10.0f;
-float kD = 50.0f;
+float kP = 18.0f;
+float kD = 175.0f;
 
 /* Left Motor Pins */
 const int left_nslp_pin=31; // nslp ==> awake & ready for PWM
@@ -37,7 +37,7 @@ int16_t rightSpd; // Right Motor Speed
 int16_t correction; // Correction Applied to Left/Right Motor Speed
 const int16_t MAX_SPEED = 255;
 const int16_t MIN_SPEED = 30;
-const float QUADRATIC_DROP_FACTOR = 1.8f;
+const float QUADRATIC_DROP_FACTOR = 0.8f;
 
 /* Misc. */
 float output; // Sensor Fusion Output
