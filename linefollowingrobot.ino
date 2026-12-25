@@ -86,6 +86,9 @@ void setup() {
 // set the data rate in bits/second for serial data transmission
   Serial.begin(115200); 
   delay(2000); //Wait 2 seconds before starting 
+
+  
+  
   
 }
 
@@ -254,10 +257,9 @@ void doDonut() {
   digitalWrite(right_dir_pin, LOW); // reset right wheel to forward
   delay(100);
   
-  // Reset the derivative history to prevent a massive error spike upon returning
-  for(int i = 0; i < D_SAMPLE_SIZE; i++) {
-    outputHistory[i] = 0;
-  }
+  
+  
+  
 
 }
 
